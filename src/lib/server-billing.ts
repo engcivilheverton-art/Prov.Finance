@@ -259,7 +259,7 @@ export async function commitFirestoreDocuments(writes: { path: string; fields: R
   }
 }
 
-export type CsvTransactionAction = 'ignorar' | 'pagamento' | 'despesa';
+export type CsvTransactionAction = 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa';
 export class CsvTransactionActionError extends Error {
   constructor(readonly status: number, message: string) { super(message); this.name = 'CsvTransactionActionError'; }
 }
@@ -289,21 +289,28 @@ export async function aplicarAcaoLancamentoCsv(uid: string, cartaoId: string, ym
     if (!current.exists) throw new CsvTransactionActionError(404, 'Lançamento não encontrado.');
     const data = current.data() ?? {};
     const valor = Number(data.valor);
-    const updates: Record<string, unknown> = { valor: action === 'pagamento' ? -Math.abs(valor) : Math.abs(valor) };
+    const isAdiantamento = action === 'adiantamento';
+    const updates: Record<string, unknown> = {
+      valor: action === 'pagamento' || isAdiantamento ? -Math.abs(valor) : Math.abs(valor),
+      adiantamentoFatura: isAdiantamento ? true : FieldValue.delete(),
+    };
     if (action === 'ignorar') updates.ignorado = true;
     else updates.ignorado = FieldValue.delete();
     const total = savedItems.docs.reduce((sum, document) => {
       const fields = document.id === itemId ? { ...data, ...updates, ignorado: action === 'ignorar' } : document.data();
       const amount = Number(fields.valor);
-      return fields.programado !== true && fields.ignorado !== true && amount > 0 ? sum + amount : sum;
+      if (fields.programado === true || fields.ignorado === true) return sum;
+      if (amount > 0) return sum + amount;
+      return fields.adiantamentoFatura === true ? sum + amount : sum;
     }, 0);
-    const totalFinal = typeof invoice.get('totalDeclaradoCsv') === 'number'
+    const totalDeclarado = typeof invoice.get('totalDeclaradoCsv') === 'number';
+    const totalFinal = totalDeclarado
       ? Number(invoice.get('valor'))
       : Math.round((total + Number.EPSILON) * 100) / 100;
     transaction.set(current.ref, updates, { merge: true });
     transaction.set(ruleRef, { chave, acao: action, atualizadoEm: new Date().toISOString() });
     transaction.set(invoiceRef, { valor: totalFinal, atualizadaEm: new Date().toISOString() }, { merge: true });
-    return { total: totalFinal };
+    return { total: totalFinal, totalDeclarado };
   });
 }
 

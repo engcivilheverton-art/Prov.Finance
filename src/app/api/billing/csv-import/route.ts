@@ -9,7 +9,7 @@ import { commitFirestoreDocuments, confirmarAcessoPremium, getFirestoreDocument,
 // A stalled dependency should not consume Vercel's five-minute function limit.
 export const maxDuration = 60;
 
-type ItemCsv = { data: string; descricao: string; parcela?: string; valor: number; programado?: boolean; competenciaYm?: string; ignorado?: boolean };
+type ItemCsv = { data: string; descricao: string; parcela?: string; valor: number; adiantamentoFatura?: boolean; programado?: boolean; competenciaYm?: string; ignorado?: boolean };
 function hash(texto: string): string {
   let h = 2166136261;
   for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -24,9 +24,13 @@ function identificar(itens: ItemCsv[]) {
     return { ...item, id: `${hash(base)}-${n}` };
   });
 }
-function totalGastos(itens: Record<string, unknown>[]) {
-  const total = itens.filter((item) => item.programado !== true && item.ignorado !== true && typeof item.valor === 'number' && item.valor > 0)
-    .reduce((sum, item) => sum + Number(item.valor), 0);
+function totalFatura(itens: Record<string, unknown>[]) {
+  const total = itens.filter((item) => item.programado !== true && item.ignorado !== true && typeof item.valor === 'number')
+    .reduce((sum, item) => {
+      const valor = Number(item.valor);
+      if (valor > 0) return sum + valor;
+      return item.adiantamentoFatura === true ? sum + valor : sum;
+    }, 0);
   return Math.round((total + Number.EPSILON) * 100) / 100;
 }
 
@@ -84,13 +88,14 @@ export async function POST(request: Request) {
     const card = await etapa('firestore_read_card', () => getFirestoreDocument(base));
     if (!card) return NextResponse.json({ error: 'Cartão não encontrado.' }, { status: 404 });
     const rules = await etapa('firestore_read_csv_rules', () => listFirestoreCollection(`users/${user.uid}/regrasImportacaoCsv`));
-    const actions = new Map(rules.flatMap(({ fields }) => typeof fields.chave === 'string' && ['ignorar', 'pagamento', 'despesa'].includes(String(fields.acao))
-      ? [[chaveBase(fields.chave), fields.acao as 'ignorar' | 'pagamento' | 'despesa'] as const] : []));
+    const actions = new Map(rules.flatMap(({ fields }) => typeof fields.chave === 'string' && ['ignorar', 'pagamento', 'adiantamento', 'despesa'].includes(String(fields.acao))
+      ? [[chaveBase(fields.chave), fields.acao as 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa'] as const] : []));
     const applyRule = (item: ItemCsv): ItemCsv => {
       const action = actions.get(chaveBase(item.descricao));
-      if (action === 'ignorar') return { ...item, ignorado: true };
-      if (action === 'pagamento') return { ...item, valor: -Math.abs(item.valor), ignorado: false };
-      if (action === 'despesa') return { ...item, valor: Math.abs(item.valor), ignorado: false };
+      if (action === 'ignorar') return { ...item, ignorado: true, adiantamentoFatura: false };
+      if (action === 'pagamento') return { ...item, valor: -Math.abs(item.valor), ignorado: false, adiantamentoFatura: false };
+      if (action === 'adiantamento') return { ...item, valor: -Math.abs(item.valor), ignorado: false, adiantamentoFatura: true };
+      if (action === 'despesa') return { ...item, valor: Math.abs(item.valor), ignorado: false, adiantamentoFatura: false };
       return item;
     };
     // IDs do mês importado são baseados no CSV original, para a regra de pagamento
@@ -166,13 +171,13 @@ export async function POST(request: Request) {
       await etapa('firestore_write_items', () => commitFirestoreDocuments(newItems.map(({ id, ...fields }) => ({ path: `${itemsPath}/${id}`, fields: fields as Record<string, unknown>, createOnly: true }))));
       // Soma a coleção efetivamente persistida para manter totais corretos em reimportações.
       const persistedItems = await etapa('firestore_read_saved_items', () => listFirestoreCollection(itemsPath));
-      const totalGastosImportados = totalGastos(persistedItems.map((item) => item.fields));
+      const totalCalculado = totalFatura(persistedItems.map((item) => item.fields));
       const totalDeclarado = destino.ym === body.ym && typeof body.totalFatura === 'number'
         ? body.totalFatura
         : destino.ym === body.ym && typeof destino.invoice?.totalDeclaradoCsv === 'number'
           ? destino.invoice.totalDeclaradoCsv
           : undefined;
-      const total = totalDeclarado ?? totalGastosImportados;
+      const total = totalDeclarado ?? totalCalculado;
       faturasAtualizadas.push({ ym: destino.ym, quantidade: newItems.length, valor: total });
       if (destino.ym === body.ym) totalAtual = total;
       else futuras.push({ ym: destino.ym, quantidade: newItems.length });

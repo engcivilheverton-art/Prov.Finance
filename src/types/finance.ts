@@ -46,6 +46,7 @@ export type ItemFatura = {
   descricao: string;
   parcela?: string;
   valor: number; // positivo = gasto, negativo = pagamento/estorno
+  adiantamentoFatura?: boolean; // crédito lançado como pagamento antecipado da fatura
   programado?: boolean; // parcelamento futuro (não entra no total da fatura)
   ignorado?: boolean; // lançamento mantido para consulta, mas fora dos totais e análises
   competenciaYm?: string; // mês em que a parcela entra na fatura, mesmo com a data original da compra

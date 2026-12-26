@@ -423,17 +423,20 @@ export default function ContasPage() {
       <div className="acoes"><button className="btn btn-sec" type="button" onClick={() => limits.premium ? setGerenciadorCategorias(true) : (setUpgradeResource('edição de categorias'), setUpgrade(true))}>Categorias {!limits.carregando && !limits.premium && <PremiumBadge />}</button><button className="btn btn-sec" type="button" disabled={limits.carregando} onClick={() => canAdd ? setEdit('new') : (setUpgradeResource('contas bancárias'), setUpgrade(true))}>Adicionar conta {!canAdd && <PremiumBadge />}</button></div>
     </div>
     {!limits.premium && <p className="suave pequeno">Plano Free: até 1 conta bancária. Seus dados permanecem salvos se o plano mudar.</p>}
-    <section className="card card-corpo pilha" style={{ marginBottom: '1.2rem' }} aria-labelledby="aviso-csv-titulo">
-      <h2 id="aviso-csv-titulo">Não tem o arquivo CSV?</h2>
-      <p>{AVISO_CONVERSAO_EXTRATO}</p>
-      <div className="acoes">
-        <button type="button" className="btn btn-sec" onClick={() => void navigator.clipboard?.writeText(PROMPT_CONVERSAO_EXTRATO).then(() => setPromptCopied(true)).catch(() => setImportError('Não foi possível copiar. Selecione e copie o texto do prompt nas instruções.'))}>{promptCopied ? 'Copiado!' : 'Copiar texto para a IA'}</button>
-        <a className="btn btn-sec" download="modelo-extrato-prov.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(MODELO_EXTRATO_CSV)}>Baixar modelo de CSV</a>
+    <details className="card" style={{ marginBottom: '1.2rem' }}>
+      <summary className="btn btn-sec" style={{ margin: '1rem' }}>Aprenda a usar</summary>
+      <div className="card-corpo pilha" aria-labelledby="aviso-csv-titulo">
+        <h2 id="aviso-csv-titulo">Não tem o arquivo CSV?</h2>
+        <p>{AVISO_CONVERSAO_EXTRATO}</p>
+        <div className="acoes">
+          <button type="button" className="btn btn-sec" onClick={() => void navigator.clipboard?.writeText(PROMPT_CONVERSAO_EXTRATO).then(() => setPromptCopied(true)).catch(() => setImportError('Não foi possível copiar. Selecione e copie o texto do prompt nas instruções.'))}>{promptCopied ? 'Copiado!' : 'Copiar texto para a IA'}</button>
+          <a className="btn btn-sec" download="modelo-extrato-prov.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(MODELO_EXTRATO_CSV)}>Baixar modelo de CSV</a>
+        </div>
+        <p className="aviso aviso-alerta">{PRIVACIDADE_IA_EXTRATO}</p>
+        <details><summary className="btn-link">Ver como fazer</summary><ol><li>Abra a IA de sua preferência.</li><li>Anexe o PDF do extrato e cole o texto copiado.</li><li>Copie a tabela gerada para um arquivo .csv ou peça para a IA gerar o arquivo.</li><li>Volte aqui e envie o CSV.</li></ol></details>
+        <p className="pequeno suave">O PROV lê OFX e CSV localmente; não envia seus extratos a uma IA. A importação de PDF pelo próprio app fica para a fase 2.</p>
       </div>
-      <p className="aviso aviso-alerta">{PRIVACIDADE_IA_EXTRATO}</p>
-      <details><summary className="btn-link">Ver como fazer</summary><ol><li>Abra a IA de sua preferência.</li><li>Anexe o PDF do extrato e cole o texto copiado.</li><li>Copie a tabela gerada para um arquivo .csv ou peça para a IA gerar o arquivo.</li><li>Volte aqui e envie o CSV.</li></ol></details>
-      <p className="pequeno suave">O PROV lê OFX e CSV localmente; não envia seus extratos a uma IA. A importação de PDF pelo próprio app fica para a fase 2.</p>
-    </section>
+    </details>
     {accounts.erro && <div className="aviso aviso-erro" role="alert">{accounts.erro}</div>}
     {accounts.carregando ? <div className="card vazio">Carregando contas…</div> : accounts.itens.length === 0 ? <div className="card vazio"><h2>Adicione sua primeira conta</h2><p>Informe o saldo inicial e registre movimentações para acompanhar os valores.</p><button className="btn" onClick={() => setEdit('new')}>Adicionar conta</button></div> : <>
       <div className="grade-2" style={{ marginBottom: '1rem' }}>{accounts.itens.map((account) => <div key={account.id} className="card card-corpo" style={{ borderTop: '4px solid ' + account.cor, opacity: account.arquivada ? .65 : 1 }}>

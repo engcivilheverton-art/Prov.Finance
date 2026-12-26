@@ -49,15 +49,19 @@ function Lancamentos({ uid, cartaoId, ym, origem, categorias, premium, categoria
     catch (e) { setErroCategoria(e instanceof Error ? e.message : 'Não foi possível salvar a categoria.'); }
   }
 
-  async function alterarAcao(item: Com<ItemFatura>, acao: 'ignorar' | 'pagamento' | 'despesa') {
+  async function alterarAcao(item: Com<ItemFatura>, acao: 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa') {
     setErroAcao(''); setMensagemAcao(''); setSalvandoItem(item.id);
     try {
-      await editarLancamentoCsv(uid, cartaoId, ym, item.id, acao);
+      const resultado = await editarLancamentoCsv(uid, cartaoId, ym, item.id, acao);
       setMensagemAcao(acao === 'ignorar'
         ? 'Transação ignorada nesta fatura e nas próximas importações com a mesma descrição.'
         : acao === 'pagamento'
           ? 'Lançamento considerado como pagamento nesta fatura e nas próximas importações com a mesma descrição.'
-          : 'Lançamento restaurado como gasto nesta fatura e nas próximas importações com a mesma descrição.');
+          : acao === 'adiantamento'
+            ? resultado.totalDeclarado
+              ? `Adiantamento marcado. O CSV já informa o total líquido de ${brl(resultado.total)}, então ele foi preservado para não descontar o pagamento duas vezes.`
+              : `Adiantamento aplicado. O total da fatura foi atualizado para ${brl(resultado.total)} e a regra será usada nas próximas importações.`
+            : 'Lançamento restaurado como gasto nesta fatura e nas próximas importações com a mesma descrição.');
     } catch (error) { setErroAcao(error instanceof Error ? error.message : 'Não foi possível editar a transação.'); }
     finally { setSalvandoItem(''); }
   }
@@ -82,8 +86,8 @@ function Lancamentos({ uid, cartaoId, ym, origem, categorias, premium, categoria
                 <td><SeletorCategoria item={i} categoria={categoriaDe(i.descricao)} categorias={categorias} premium={premium}
                   onChange={(categoriaId) => void alterarCategoria(i.descricao, categoriaId)} onUpgrade={onUpgrade} /></td>
                 <td>{origem === 'csv' && !i.programado && <select className="filtro" aria-label={`Editar transação ${i.descricao}`} value="" disabled={salvandoItem === i.id}
-                  onChange={(event) => { const action = event.target.value as 'ignorar' | 'pagamento' | 'despesa'; if (action) void alterarAcao(i, action); }}>
-                  <option value="">Editar…</option><option value="ignorar">Ignorar transação</option><option value="pagamento">Considerar como pagamento</option><option value="despesa">Restaurar como gasto</option>
+                  onChange={(event) => { const action = event.target.value as 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa'; if (action) void alterarAcao(i, action); }}>
+                  <option value="">Editar…</option><option value="ignorar">Ignorar transação</option><option value="pagamento">Considerar como pagamento</option>{i.valor < 0 && <option value="adiantamento">Adiantamento de fatura</option>}<option value="despesa">Restaurar como gasto</option>
                 </select>}</td>
                 <td className={`num ${i.valor < 0 ? 'pos' : ''}`}>{brl(Math.abs(i.valor))}</td>
               </tr>
@@ -134,12 +138,13 @@ function FormFatura({ inicial, onSalvar, onCancelar }: { inicial: Com<Fatura> | 
 }
 
 function ImportarCsv({ uid, cartaoId, res, faturas, onFim }: { uid: string; cartaoId: string; res: ResultadoCsv; faturas: Com<Fatura>[]; onFim: (a: Aviso | null) => void }) {
-  const regrasImportacao = useColecao<{ chave: string; acao: 'ignorar' | 'pagamento' | 'despesa' }>(['users', uid, 'regrasImportacaoCsv']);
+  const regrasImportacao = useColecao<{ chave: string; acao: 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa' }>(['users', uid, 'regrasImportacaoCsv']);
   const acoesPorChave = new Map(regrasImportacao.itens.map((regra) => [chaveBase(regra.chave), regra.acao]));
   const itensComRegras = res.itens.map((item) => {
     const acao = acoesPorChave.get(chaveBase(item.descricao));
     if (acao === 'ignorar') return { ...item, ignorado: true };
     if (acao === 'pagamento') return { ...item, valor: -Math.abs(item.valor), ignorado: false };
+    if (acao === 'adiantamento') return { ...item, valor: -Math.abs(item.valor), ignorado: false, adiantamentoFatura: true };
     if (acao === 'despesa') return { ...item, valor: Math.abs(item.valor), ignorado: false };
     return item;
   });

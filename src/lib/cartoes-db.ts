@@ -62,7 +62,7 @@ export async function importarItens(uid: string, cartaoId: string, ym: string, i
   return { novos: data.novos ?? 0, ignorados: data.ignorados ?? 0, total: data.total, futuras: data.futuras ?? [], faturas: data.faturas ?? [] };
 }
 
-export async function editarLancamentoCsv(uid: string, cartaoId: string, ym: string, itemId: string, acao: 'ignorar' | 'pagamento' | 'despesa') {
+export async function editarLancamentoCsv(uid: string, cartaoId: string, ym: string, itemId: string, acao: 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa') {
   const user = auth.currentUser;
   if (!user || user.uid !== uid) throw new Error('Sessão inválida. Entre novamente.');
   const idToken = await user.getIdToken();
@@ -71,9 +71,9 @@ export async function editarLancamentoCsv(uid: string, cartaoId: string, ym: str
     headers: { authorization: `Bearer ${idToken}`, 'content-type': 'application/json' },
     body: JSON.stringify({ cartaoId, ym, itemId, acao }),
   });
-  const data = await response.json().catch(() => ({})) as { error?: string; total?: number };
+  const data = await response.json().catch(() => ({})) as { error?: string; total?: number; totalDeclarado?: boolean };
   if (!response.ok || typeof data.total !== 'number') throw new Error(data.error ?? 'Não foi possível atualizar o lançamento.');
-  return data.total;
+  return { total: data.total, totalDeclarado: data.totalDeclarado === true };
 }
 
 export async function excluirFatura(uid: string, cartaoId: string, ym: string) {

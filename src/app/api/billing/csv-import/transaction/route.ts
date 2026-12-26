@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { aplicarAcaoLancamentoCsv, CsvTransactionActionError, verifyFirebaseIdToken } from '@/lib/server-billing';
 
-const ACTIONS = new Set(['ignorar', 'pagamento', 'despesa']);
+const ACTIONS = new Set(['ignorar', 'pagamento', 'adiantamento', 'despesa']);
 
 export async function POST(request: Request) {
   const authorization = request.headers.get('authorization') ?? '';
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Dados inválidos para editar o lançamento.' }, { status: 400 });
   }
   try {
-    const result = await aplicarAcaoLancamentoCsv(user.uid, body.cartaoId, body.ym, body.itemId, body.acao as 'ignorar' | 'pagamento' | 'despesa');
+    const result = await aplicarAcaoLancamentoCsv(user.uid, body.cartaoId, body.ym, body.itemId, body.acao as 'ignorar' | 'pagamento' | 'adiantamento' | 'despesa');
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof CsvTransactionActionError) return NextResponse.json({ error: error.message }, { status: error.status });
