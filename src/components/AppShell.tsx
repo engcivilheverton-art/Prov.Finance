@@ -7,14 +7,17 @@ import { Icone, type NomeIcone } from '@/components/Icone';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/lib/auth-context';
 
-const ITENS: { href: string; rotulo: string; icone: NomeIcone }[] = [
+const ITENS_PRINCIPAIS: { href: string; rotulo: string; icone: NomeIcone }[] = [
   { href: '/dashboard', rotulo: 'Painel', icone: 'dash' },
   { href: '/contas', rotulo: 'Contas', icone: 'bank' },
-  { href: '/cartoes', rotulo: 'Cartões', icone: 'card' },
+  { href: '/cartoes', rotulo: 'Cartão de crédito', icone: 'card' },
+  { href: '/fixas', rotulo: 'Contas fixas', icone: 'rep' },
   { href: '/dividas', rotulo: 'Dívidas', icone: 'cal' },
   { href: '/rendas', rotulo: 'Rendas', icone: 'swap' },
+];
+
+const ITENS_SECUNDARIOS: { href: string; rotulo: string; icone: NomeIcone }[] = [
   { href: '/caixinhas', rotulo: 'Caixinhas', icone: 'box' },
-  { href: '/fixas', rotulo: 'Fixas', icone: 'rep' },
   { href: '/ferramentas', rotulo: 'Facilities', icone: 'calc' },
   { href: '/relatorios', rotulo: 'Relatórios', icone: 'report' },
   { href: '/suporte', rotulo: 'Suporte', icone: 'help' },
@@ -44,7 +47,15 @@ export function AppShell({ children, requireAuth = true }: { children: ReactNode
           <small>Planejador financeiro</small>
         </div>
         <div className="menu-itens menu-itens-principais">
-          {ITENS.map((i) => (
+          {ITENS_PRINCIPAIS.map((i) => (
+            <Link key={i.href} href={i.href} className="menu-item" title={i.rotulo} aria-label={i.rotulo} aria-current={pathname === i.href || pathname.startsWith(i.href + '/') ? 'page' : undefined} onClick={() => setMenuMobileExpandido(false)}>
+              <Icone nome={i.icone} />
+              <span className="menu-rotulo">{i.rotulo}</span>
+            </Link>
+          ))}
+        </div>
+        <div className="menu-itens menu-itens-secundarios" aria-label="Outras áreas">
+          {ITENS_SECUNDARIOS.map((i) => (
             <Link key={i.href} href={i.href} className="menu-item" title={i.rotulo} aria-label={i.rotulo} aria-current={pathname === i.href || pathname.startsWith(i.href + '/') ? 'page' : undefined} onClick={() => setMenuMobileExpandido(false)}>
               <Icone nome={i.icone} />
               <span className="menu-rotulo">{i.rotulo}</span>

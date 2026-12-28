@@ -7,7 +7,7 @@
  *   dividas/{id}                              Divida (com a lista de parcelas)
  *   rendas/{id}                               Renda
  *   fixas/{id}                                ContaFixa
- *   fixasPagas/{AAAA-MM}                      PagamentosFixas
+ *   fixasPagas/{AAAA-MM}                      PagamentosFixas (status mensal e vínculo opcional com extrato)
  */
 export type Perfil = {
   nome: string;
@@ -75,7 +75,18 @@ export type Renda = {
 
 export type ContaFixa = { nome: string; categoria: string; valor: number; dia?: number };
 
-export type PagamentosFixas = { pagas: Record<string, boolean> };
+export type RegistroPagamentoFixa = {
+  valorPago: number;
+  dataPagamento: string;
+  contaId?: string;
+  movimentacaoId?: string;
+};
+
+/** `pagas` mantém compatibilidade com os registros antigos; `detalhes` guarda o pagamento real. */
+export type PagamentosFixas = {
+  pagas?: Record<string, boolean>;
+  detalhes?: Record<string, RegistroPagamentoFixa>;
+};
 
 // Cores sólidas inspiradas na marca PROV e nas instituições disponíveis no cadastro.
 export const PALETA_CARTAO = [

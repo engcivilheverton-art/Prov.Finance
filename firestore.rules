@@ -122,7 +122,7 @@ service cloud.firestore {
         && d.arquivada is bool;
     }
     function movimentacaoContaValida(d) {
-      return d.keys().hasOnly(['tipo', 'direcao', 'valor', 'data', 'descricao', 'categoriaId', 'observacao', 'contaDestinoId', 'transferenciaId', 'importacaoId', 'chaveDuplicidade', 'origem', 'ignorada', 'cartaoId', 'ymFatura'])
+      return d.keys().hasOnly(['tipo', 'direcao', 'valor', 'data', 'descricao', 'categoriaId', 'observacao', 'contaDestinoId', 'transferenciaId', 'importacaoId', 'chaveDuplicidade', 'origem', 'ignorada', 'cartaoId', 'ymFatura', 'contaFixaId', 'ymFixa'])
         && d.tipo in ['entrada', 'saida', 'transferencia', 'pagamento_fatura']
         && d.valor is number && d.valor > 0 && d.valor <= 1000000000
         && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -137,7 +137,9 @@ service cloud.firestore {
         && (!('importacaoId' in d) || (d.importacaoId is string && d.importacaoId.size() <= 128))
         && (!('chaveDuplicidade' in d) || (d.chaveDuplicidade is string && d.chaveDuplicidade.size() <= 128))
         && (!('cartaoId' in d) || (d.cartaoId is string && d.cartaoId.size() <= 128))
-        && (!('ymFatura' in d) || (d.ymFatura is string && d.ymFatura.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')));
+        && (!('ymFatura' in d) || (d.ymFatura is string && d.ymFatura.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')))
+        && (!('contaFixaId' in d) || (d.contaFixaId is string && d.contaFixaId.size() <= 128))
+        && (!('ymFixa' in d) || (d.ymFixa is string && d.ymFixa.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')));
     }
     match /users/{uid}/contas/{contaId} {
       allow read: if isOwner(uid);

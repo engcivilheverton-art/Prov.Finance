@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import Image from 'next/image';
-import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
 import { PremiumBadge } from '@/components/PremiumBadge';
 import { GerenciadorCategorias } from '@/components/CategoriasCSV';
 import { Modal } from '@/components/Modal';
@@ -396,6 +396,13 @@ export default function ContasPage() {
       }
       return;
     }
+    if (movement.contaFixaId && movement.ymFixa) {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'users', uid, 'contas', selected.id, 'movimentacoes', movement.id));
+      batch.set(doc(db, 'users', uid, 'fixasPagas', movement.ymFixa), { pagas: { [movement.contaFixaId]: false } }, { merge: true });
+      await batch.commit();
+      return;
+    }
     await movements.remover(movement.id);
   }
   async function saveTransfer(movement: Com<MovimentacaoConta>, data: { descricao: string; valor: number; data: string }) {
@@ -413,6 +420,13 @@ export default function ContasPage() {
       const allRows = await Promise.all(accounts.itens.map((account) => getDocs(collection(db, 'users', uid, 'contas', account.id, 'movimentacoes'))));
       const matches = allRows.flatMap((snapshot) => snapshot.docs.filter((row) => row.get('transferenciaId') === movement.transferenciaId));
       const batch = writeBatch(db); matches.forEach((row) => batch.update(row.ref, { ignorada: !movement.ignorada })); await batch.commit();
+      return;
+    }
+    if (!movement.ignorada && movement.contaFixaId && movement.ymFixa && uid && selected) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid, 'contas', selected.id, 'movimentacoes', movement.id), { ignorada: true, contaFixaId: deleteField(), ymFixa: deleteField() });
+      batch.set(doc(db, 'users', uid, 'fixasPagas', movement.ymFixa), { pagas: { [movement.contaFixaId]: false } }, { merge: true });
+      await batch.commit();
       return;
     }
     await movements.mesclar(movement.id, { ignorada: !movement.ignorada });
@@ -481,7 +495,7 @@ export default function ContasPage() {
         <div className="card card-corpo">
           <div className="acoes" style={{ justifyContent: 'space-between', marginBottom: '.5rem' }}><strong>{filteredMovements.length} lançamento(s) em {movementYm}</strong><span className="suave pequeno">Despesas do mês: {brl(monthExpenses)}</span></div>
           {imports.length > 0 && <div className="pequeno suave" style={{ marginBottom: '.6rem' }}>Importações recentes: {imports.slice(0, 3).map((id) => <button key={id} type="button" className="btn-link" onClick={() => void undoImport(id)}>Desfazer</button>)}</div>}
-          {movements.carregando ? <p className="suave">Carregando lançamentos…</p> : !filteredMovements.length ? <p className="suave">Nenhum lançamento nesta conta para este mês.</p> : <div className="lista">{filteredMovements.map((movement) => <div className="linha" key={movement.id} style={{ opacity: movement.ignorada ? .5 : 1 }}><span>{movement.data}</span><span className="grow"><strong>{movement.descricao}</strong><small className="suave" style={{ display: 'block' }}>{TIPO_LABEL[movement.tipo]}{movement.ignorada ? ' · Ignorada' : ''}</small></span><span className="num" style={{ color: movement.tipo === 'entrada' || movement.direcao === 'entrada' ? 'var(--verde)' : undefined }}>{movement.tipo === 'entrada' || movement.direcao === 'entrada' ? '+' : '−'}{brl(movement.valor)}</span><button className="btn btn-sec btn-mini" onClick={() => movement.tipo === 'transferencia' ? setEditingTransfer(movement) : setEditingMovement(movement)}>Editar</button><button type="button" className="btn btn-sec btn-mini" onClick={() => void toggleIgnored(movement)}>{movement.ignorada ? 'Considerar' : 'Ignorar'}</button><button className="btn btn-perigo btn-mini" aria-label={'Excluir ' + movement.descricao} onClick={() => void deleteMovement(movement)}>✕</button></div>)}</div>}
+        {movements.carregando ? <p className="suave">Carregando lançamentos…</p> : !filteredMovements.length ? <p className="suave">Nenhum lançamento nesta conta para este mês.</p> : <div className="lista">{filteredMovements.map((movement) => <div className="linha" key={movement.id} style={{ opacity: movement.ignorada ? .5 : 1 }}><span>{movement.data}</span><span className="grow"><strong>{movement.descricao}</strong><small className="suave" style={{ display: 'block' }}>{TIPO_LABEL[movement.tipo]}{movement.ignorada ? ' · Ignorada' : ''}{movement.contaFixaId ? ` · Conta fixa vinculada (${movement.ymFixa})` : ''}</small></span><span className="num" style={{ color: movement.tipo === 'entrada' || movement.direcao === 'entrada' ? 'var(--verde)' : undefined }}>{movement.tipo === 'entrada' || movement.direcao === 'entrada' ? '+' : '−'}{brl(movement.valor)}</span><button className="btn btn-sec btn-mini" onClick={() => movement.tipo === 'transferencia' ? setEditingTransfer(movement) : setEditingMovement(movement)}>Editar</button><button type="button" className="btn btn-sec btn-mini" onClick={() => void toggleIgnored(movement)}>{movement.ignorada ? 'Considerar' : 'Ignorar'}</button><button className="btn btn-perigo btn-mini" aria-label={'Excluir ' + movement.descricao} onClick={() => void deleteMovement(movement)}>✕</button></div>)}</div>}
         </div>
         {accounts.itens.some((account) => account.arquivada) && <div style={{ marginTop: '1rem' }}><button className="btn btn-sec btn-mini" onClick={() => setOlderOpen(!olderOpen)}>{olderOpen ? 'Ocultar' : 'Ver'} contas arquivadas</button>{olderOpen && <div className="lista">{accounts.itens.filter((account) => account.arquivada).map((account) => <div key={account.id} className="linha">{account.nome} · {account.instituicao}<button className="btn btn-sec btn-mini" onClick={() => void accounts.mesclar(account.id, { arquivada: false })}>Restaurar</button></div>)}</div>}</div>}
       </>}

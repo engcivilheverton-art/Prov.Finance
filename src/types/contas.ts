@@ -27,4 +27,6 @@ export type MovimentacaoConta = {
   ignorada?: boolean;
   cartaoId?: string;
   ymFatura?: string;
+  contaFixaId?: string;
+  ymFixa?: string;
 };
