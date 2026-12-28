@@ -122,7 +122,8 @@ service cloud.firestore {
         && d.arquivada is bool;
     }
     function movimentacaoContaValida(d) {
-      return d.keys().hasOnly(['tipo', 'direcao', 'valor', 'data', 'descricao', 'categoriaId', 'observacao', 'contaDestinoId', 'transferenciaId', 'importacaoId', 'chaveDuplicidade', 'origem', 'ignorada', 'cartaoId', 'ymFatura', 'contaFixaId', 'ymFixa'])
+      return d.keys().hasOnly(['id', 'tipo', 'direcao', 'valor', 'data', 'descricao', 'categoriaId', 'observacao', 'contaDestinoId', 'transferenciaId', 'importacaoId', 'chaveDuplicidade', 'origem', 'ignorada', 'cartaoId', 'ymFatura', 'contaFixaId', 'ymFixa'])
+        && (!('id' in d) || (d.id is string && d.id.size() > 0 && d.id.size() <= 128))
         && d.tipo in ['entrada', 'saida', 'transferencia', 'pagamento_fatura']
         && d.valor is number && d.valor > 0 && d.valor <= 1000000000
         && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -148,8 +149,10 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
       match /movimentacoes/{movimentacaoId} {
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) && request.resource.data.origem == 'manual' && movimentacaoContaValida(request.resource.data);
-        allow update: if isOwner(uid) && request.resource.data.origem == resource.data.origem && movimentacaoContaValida(request.resource.data);
+        allow create: if isOwner(uid) && request.resource.data.origem == 'manual' && movimentacaoContaValida(request.resource.data)
+          && (!('id' in request.resource.data) || request.resource.data.id == movimentacaoId);
+        allow update: if isOwner(uid) && request.resource.data.origem == resource.data.origem && movimentacaoContaValida(request.resource.data)
+          && (!('id' in request.resource.data) || request.resource.data.id == movimentacaoId);
         allow delete: if isOwner(uid);
       }
     }
