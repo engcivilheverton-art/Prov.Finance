@@ -72,6 +72,13 @@ export default function FixasPage() {
   const [vinculando, setVinculando] = useState<string | null>(null);
   const podeAdicionar = limites.canAdd('fixedAccounts', contas.itens.length);
 
+  function mudarMes(delta: number) {
+    const [ano, mes] = ym.split('-').map(Number);
+    if (!ano || !mes) return;
+    const proximo = new Date(ano, mes - 1 + delta, 1);
+    setYm(`${proximo.getFullYear()}-${String(proximo.getMonth() + 1).padStart(2, '0')}`);
+  }
+
   const pagamentoMes = pagamentos.itens.find((p) => p.id === ym);
   const pagas = pagamentoMes?.pagas ?? {};
   const detalhes = pagamentoMes?.detalhes ?? {};
@@ -185,8 +192,10 @@ export default function FixasPage() {
       <div className="pagina-cab">
         <div><div className="sub">Recorrentes</div><h1>Contas fixas</h1></div>
         <div className="acoes">
+          <button type="button" className="btn btn-sec mes-nav-btn" aria-label="Mês anterior" title="Mês anterior" onClick={() => mudarMes(-1)}>‹</button>
           <input type="month" className="mes-input campo" aria-label="Mês de controle" value={ym} onChange={(e) => setYm(e.target.value)}
             style={{ minHeight: 44, padding: '.5rem .7rem', border: '1px solid var(--linha)', borderRadius: 10, background: 'var(--card)', color: 'var(--ink)' }} />
+          <button type="button" className="btn btn-sec mes-nav-btn" aria-label="Próximo mês" title="Próximo mês" onClick={() => mudarMes(1)}>›</button>
           <button type="button" className="btn" disabled={limites.carregando} onClick={() => podeAdicionar ? setEdicao('nova') : setUpgrade(true)}>
             Nova conta {!podeAdicionar && <PremiumBadge />}
           </button>
